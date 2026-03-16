@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% set active_page = "chat" %}
+
+{% block title %}AI Chat - Alychlo Intelligence{% endblock %}
+
+{% block content %}
+<div class="flex flex-col h-full">
+    <div class="p-6 pb-3">
+        <h2 class="text-gray-900 text-xl font-semibold">AI Chat</h2>
+        <p class="text-gray-500 text-sm mt-1">Ask questions about your portfolio in natural language</p>
+    </div>
+
+    <!-- Chat messages -->
+    <div id="chat-messages" class="flex-1 overflow-y-auto px-6 space-y-4">
+        <div class="chat-message bg-gray-100 rounded-lg p-4 max-w-2xl">
+            <p class="text-gray-600 text-sm">Hello! I'm your Alychlo AI assistant. Ask me anything about your portfolio companies, recent news, stock performance, or market trends. For example:</p>
+            <ul class="text-gray-500 text-sm mt-2 space-y-1">
+                <li>• "What's happening with ASML this week?"</li>
+                <li>• "Which companies have negative sentiment?"</li>
+                <li>• "Summarize the latest news for D'Ieteren"</li>
+                <li>• "Any companies with big price moves today?"</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- Input area -->
+    <div class="p-4 border-t border-gray-200">
+        <form id="chat-form" class="flex gap-3 max-w-3xl">
+            <input type="text" id="chat-input" placeholder="Ask about your portfolio..."
+                class="flex-1 bg-white border border-gray-200 rounded-lg px-4 py-2.5 text-gray-900 text-sm placeholder-gray-400 focus:outline-none focus:border-amber-400">
+            <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white text-sm px-5 py-2.5 rounded-lg transition-colors font-medium">
+                Send
+            </button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/chat.js"></script>
+{% endblock %}

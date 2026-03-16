@@ -1,0 +1,62 @@
+/* Custom styles for Alychlo Intelligence Platform — Light Theme */
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+    width: 6px;
+}
+::-webkit-scrollbar-track {
+    background: #f9fafb;
+}
+::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 3px;
+}
+
+/* Sentiment dot colors */
+.sentiment-positive { color: #10b981; }
+.sentiment-negative { color: #ef4444; }
+.sentiment-neutral { color: #6b7280; }
+
+/* Card hover effect */
+.company-card {
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.company-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.08);
+}
+
+/* Alert pulse */
+@keyframes pulse-alert {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+.alert-badge {
+    animation: pulse-alert 2s infinite;
+}
+
+/* Chat message animation */
+.chat-message {
+    animation: fadeIn 0.2s ease;
+}
+@keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Timeline item slide-in */
+.timeline-item {
+    animation: slideIn 0.3s ease;
+}
+@keyframes slideIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+/* Line clamp utility */
+.line-clamp-2 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}

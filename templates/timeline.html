@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set active_page = "feed" %}
+
+{% block title %}Feed - Alychlo Intelligence{% endblock %}
+
+{% block content %}
+<div class="flex h-full">
+    <!-- Timeline feed (75%) -->
+    <div class="flex-1 overflow-y-auto p-6" style="flex: 3;">
+        <div class="flex items-center justify-between mb-5">
+            <div>
+                <h2 class="text-gray-900 text-xl font-semibold">News Feed</h2>
+                <p id="last-refresh" class="text-gray-500 text-xs mt-0.5">Live portfolio intelligence</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <!-- Filters -->
+                <select id="company-filter" class="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:border-amber-400">
+                    <option value="">All companies</option>
+                </select>
+                <select id="sentiment-filter" class="bg-white border border-gray-200 rounded-lg px-3 py-1.5 text-sm text-gray-700 focus:outline-none focus:border-amber-400">
+                    <option value="">All sentiment</option>
+                    <option value="positive">Positive</option>
+                    <option value="neutral">Neutral</option>
+                    <option value="negative">Negative</option>
+                </select>
+                <label class="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer">
+                    <input type="checkbox" id="hide-ai-toggle" class="rounded border-gray-300 text-amber-500 focus:ring-amber-400">
+                    Hide AI
+                </label>
+            </div>
+        </div>
+
+        <div id="timeline-feed" class="space-y-3">
+            <div class="text-gray-400 text-sm py-12 text-center">Loading feed...</div>
+        </div>
+
+        <button id="load-more" onclick="loadMore()" class="w-full mt-4 py-2.5 text-sm text-gray-500 hover:text-gray-700 bg-white border border-gray-200 rounded-lg hover:bg-gray-50 transition-colors" style="display:none;">
+            Load more
+        </button>
+    </div>
+
+    <!-- Company sidebar (25%) -->
+    <aside class="border-l border-gray-200 overflow-y-auto p-5" style="flex: 1; min-width: 280px;">
+        <h3 class="text-gray-900 font-semibold text-sm mb-3">Portfolio</h3>
+        <div id="company-sidebar-list" class="space-y-0.5">
+            <div class="text-gray-400 text-sm">Loading...</div>
+        </div>
+    </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/timeline.js"></script>
+{% endblock %}

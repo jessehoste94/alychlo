@@ -1,0 +1,7 @@
+.env
+*.db
+__pycache__/
+*.pyc
+.DS_Store
+/todo.md
+/messenger_conversation_thomas.md

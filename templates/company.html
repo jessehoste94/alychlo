@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% set active_page = "company" %}
+
+{% block title %}Company Detail - Alychlo Intelligence{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <a href="/portfolio" class="text-gray-500 hover:text-amber-600 text-sm mb-4 inline-block">&larr; Back to Portfolio</a>
+
+    <div id="company-header" class="mb-6">
+        <div class="text-gray-500">Loading...</div>
+    </div>
+
+    <!-- Price chart -->
+    <div id="chart-section" class="mb-6 bg-white border border-gray-200 rounded-xl p-5" style="display:none;">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-gray-900 font-semibold text-sm">Price History</h3>
+            <div id="period-buttons" class="flex gap-1">
+                <button onclick="loadChart('1mo')" data-period="1mo" class="period-btn px-3 py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">1M</button>
+                <button onclick="loadChart('3mo')" data-period="3mo" class="period-btn px-3 py-1 text-xs rounded-md border border-amber-400 bg-amber-50 text-amber-700 font-medium">3M</button>
+                <button onclick="loadChart('6mo')" data-period="6mo" class="period-btn px-3 py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">6M</button>
+                <button onclick="loadChart('1y')" data-period="1y" class="period-btn px-3 py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">1Y</button>
+            </div>
+        </div>
+        <div style="position:relative;height:280px;">
+            <canvas id="price-chart"></canvas>
+        </div>
+        <div id="chart-loading" class="text-gray-500 text-xs text-center py-8" style="display:none;">Loading chart...</div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- News feed -->
+        <div class="lg:col-span-2">
+            <h3 class="text-gray-900 font-semibold mb-4">Recent News</h3>
+            <div id="news-list" class="space-y-3">
+                <div class="text-gray-500 text-sm">Loading articles...</div>
+            </div>
+        </div>
+
+        <!-- Stock info sidebar -->
+        <div>
+            <h3 class="text-gray-900 font-semibold mb-4">Stock Data</h3>
+            <div id="stock-info" class="bg-white border border-gray-200 rounded-xl p-5">
+                <div class="text-gray-500 text-sm">Loading...</div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+const companyId = {{ company_id }};
+let priceChart = null;
+let companyCurrency = '€';
+
+function formatPrice(price) {
+    return `${companyCurrency}${price.toFixed(2)}`;
+}
+
+async function loadCompanyDetail() {
+    const companies = await (await fetch('/api/companies')).json();
+    const company = companies.find(c => c.id === companyId);
+
+    if (!company) {
+        document.getElementById('company-header').innerHTML = '<div class="text-red-500">Company not found</div>';
+        return;
+    }
+
+    companyCurrency = company.currency || '€';
+    document.title = `${company.name} - Alychlo Intelligence`;
+
+    document.getElementById('company-header').innerHTML = `
+        <div class="flex items-start justify-between">
+            <div>
+                <h2 class="text-gray-900 text-2xl font-semibold">${company.name}</h2>
+                <p class="text-gray-500 text-sm mt-1">${company.ticker} · ${company.exchange} · ${company.sector}</p>
+            </div>
+            ${company.price ? `
+                <div class="text-right">
+                    <span class="text-gray-900 text-2xl font-mono">${formatPrice(company.price)}</span>
+                    <span class="block text-sm mt-1 ${company.change_pct >= 0 ? 'text-emerald-600' : 'text-red-600'}">
+                        ${company.change_pct >= 0 ? '+' : ''}${company.change_pct?.toFixed(2) ?? '-'}%
+                    </span>
+                </div>
+            ` : ''}
+        </div>
+    `;
+
+    if (company.price) {
+        document.getElementById('stock-info').innerHTML = `
+            <div class="space-y-3">
+                <div class="flex justify-between"><span class="text-gray-500 text-sm">Price</span><span class="text-gray-900 font-mono text-sm">${formatPrice(company.price)}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 text-sm">Change</span><span class="text-sm ${company.change_pct >= 0 ? 'text-emerald-600' : 'text-red-600'}">${company.change_pct >= 0 ? '+' : ''}${company.change_pct?.toFixed(2) ?? '-'}%</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 text-sm">Volume</span><span class="text-gray-900 text-sm">${company.volume?.toLocaleString() ?? '-'}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 text-sm">Market Cap</span><span class="text-gray-900 text-sm">${company.market_cap ? (company.market_cap >= 1e9 ? companyCurrency + (company.market_cap / 1e9).toFixed(1) + 'B' : companyCurrency + (company.market_cap / 1e6).toFixed(0) + 'M') : '-'}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 text-sm">Articles</span><span class="text-gray-900 text-sm">${company.article_count}</span></div>
+                <div class="flex justify-between"><span class="text-gray-500 text-sm">Sentiment</span><span class="text-sm ${company.avg_sentiment > 0.2 ? 'text-emerald-600' : company.avg_sentiment < -0.2 ? 'text-red-600' : 'text-gray-500'}">${company.avg_sentiment?.toFixed(2) ?? 'N/A'}</span></div>
+            </div>
+        `;
+
+        // Show chart and load data
+        document.getElementById('chart-section').style.display = 'block';
+        loadChart('3mo');
+    } else {
+        document.getElementById('stock-info').innerHTML = '<div class="text-gray-500 text-sm">No stock data available</div>';
+    }
+
+    // Load news
+    const news = await (await fetch(`/api/news?company_id=${companyId}`)).json();
+
+    if (news.length === 0) {
+        document.getElementById('news-list').innerHTML = '<div class="text-gray-500 text-sm">No articles yet</div>';
+        return;
+    }
+
+    document.getElementById('news-list').innerHTML = news.map(a => `
+        <div class="bg-white border border-gray-200 rounded-lg p-4">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex-1 min-w-0">
+                    <a href="${a.url}" target="_blank" class="text-gray-900 text-sm font-medium hover:text-amber-600 line-clamp-2">${a.title}</a>
+                    <div class="flex items-center gap-2 mt-1.5 text-xs text-gray-500">
+                        <span>${a.source}</span>
+                        <span>&middot;</span>
+                        <span>${a.published_at ? new Date(a.published_at).toLocaleDateString() : 'Unknown date'}</span>
+                        <span>&middot;</span>
+                        <span class="uppercase">${a.language}</span>
+                    </div>
+                </div>
+                ${a.analysis ? `
+                    <div class="flex items-center gap-2 flex-shrink-0">
+                        ${a.analysis.is_alert ? '<span class="bg-red-100 text-red-700 text-xs px-2 py-0.5 rounded-full">Alert</span>' : ''}
+                        <span class="text-xs ${a.analysis.sentiment > 0.2 ? 'text-emerald-600' : a.analysis.sentiment < -0.2 ? 'text-red-600' : 'text-gray-500'}">
+                            ${a.analysis.sentiment?.toFixed(1) ?? ''}
+                        </span>
+                    </div>
+                ` : ''}
+            </div>
+            ${a.analysis?.summary ? `<p class="text-gray-500 text-xs mt-2 leading-relaxed">${a.analysis.summary}</p>` : ''}
+        </div>
+    `).join('');
+}
+
+async function loadChart(period) {
+    // Update button styles
+    document.querySelectorAll('.period-btn').forEach(btn => {
+        if (btn.dataset.period === period) {
+            btn.className = 'period-btn px-3 py-1 text-xs rounded-md border border-amber-400 bg-amber-50 text-amber-700 font-medium';
+        } else {
+            btn.className = 'period-btn px-3 py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50';
+        }
+    });
+
+    const canvas = document.getElementById('price-chart');
+    const loading = document.getElementById('chart-loading');
+    canvas.style.display = 'none';
+    loading.style.display = 'block';
+
+    try {
+        const res = await fetch(`/api/stocks/history/${companyId}?period=${period}`);
+        const json = await res.json();
+
+        if (!json.data || json.data.length === 0) {
+            loading.textContent = 'No historical data available';
+            return;
+        }
+
+        const currency = json.currency || '€';
+        const labels = json.data.map(d => d.date);
+        const prices = json.data.map(d => d.close);
+        const volumes = json.data.map(d => d.volume);
+
+        canvas.style.display = 'block';
+        loading.style.display = 'none';
+
+        if (priceChart) priceChart.destroy();
+
+        priceChart = new Chart(canvas, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Price',
+                    data: prices,
+                    borderColor: '#f59e0b',
+                    backgroundColor: 'rgba(245, 158, 11, 0.08)',
+                    borderWidth: 2,
+                    pointRadius: 0,
+                    pointHoverRadius: 4,
+                    pointHoverBackgroundColor: '#f59e0b',
+                    fill: true,
+                    tension: 0.3,
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: {
+                    intersect: false,
+                    mode: 'index',
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#1f2937',
+                        titleColor: '#f3f4f6',
+                        bodyColor: '#f3f4f6',
+                        padding: 10,
+                        cornerRadius: 8,
+                        callbacks: {
+                            label: (ctx) => `${currency}${ctx.parsed.y.toFixed(2)}`,
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: {
+                            color: '#9ca3af',
+                            font: { size: 11 },
+                            maxTicksLimit: 8,
+                        },
+                        border: { display: false },
+                    },
+                    y: {
+                        grid: { color: '#f3f4f6' },
+                        ticks: {
+                            color: '#9ca3af',
+                            font: { size: 11 },
+                            callback: (val) => `${currency}${val}`,
+                        },
+                        border: { display: false },
+                    }
+                }
+            }
+        });
+    } catch (e) {
+        loading.textContent = 'Failed to load chart data';
+        console.error('Chart error:', e);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', loadCompanyDetail);
+</script>
+{% endblock %}

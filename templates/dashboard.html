@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% set active_page = "portfolio" %}
+
+{% block title %}Portfolio - Alychlo Intelligence{% endblock %}
+
+{% block content %}
+<div class="p-6">
+    <div class="flex items-center justify-between mb-6">
+        <div>
+            <h2 class="text-gray-900 text-xl font-semibold">Portfolio Overview</h2>
+            <p class="text-gray-500 text-sm mt-1">Tracking {{ "10" }} companies across European & US markets</p>
+        </div>
+        <button onclick="refreshData()" class="bg-white hover:bg-gray-50 text-gray-700 text-sm px-4 py-2 rounded-lg border border-gray-200 transition-colors">
+            Refresh Data
+        </button>
+    </div>
+
+    <div id="company-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+        <div class="col-span-full text-center py-12 text-gray-400">Loading portfolio data...</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/dashboard.js"></script>
+<script>
+async function refreshData() {
+    const btn = event.target;
+    btn.textContent = 'Refreshing...';
+    btn.disabled = true;
+    try {
+        await fetch('/api/fetch-news', { method: 'POST' });
+        await fetch('/api/fetch-stocks', { method: 'POST' });
+        await loadCompanies();
+    } catch (e) {
+        console.error('Refresh failed:', e);
+    }
+    btn.textContent = 'Refresh Data';
+    btn.disabled = false;
+}
+</script>
+{% endblock %}

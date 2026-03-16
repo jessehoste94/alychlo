@@ -1,0 +1,125 @@
+"""Fetch stock prices using yfinance."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import datetime, timezone
+
+import yfinance as yf
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from database import Company, StockData, async_session
+
+logger = logging.getLogger(__name__)
+
+
+def get_all_stock_data(tickers: list[str]) -> dict:
+    """Fetch stock data for multiple tickers in one batch request."""
+    results = {}
+    try:
+        # Batch download - single API call for all tickers
+        data = yf.download(tickers, period="2d", progress=False, group_by="ticker")
+
+        if data.empty:
+            logger.warning("yfinance returned empty data")
+            return results
+
+        for ticker in tickers:
+            try:
+                if len(tickers) == 1:
+                    ticker_data = data
+                else:
+                    ticker_data = data[ticker]
+
+                if ticker_data.empty or len(ticker_data) == 0:
+                    continue
+
+                latest = ticker_data.iloc[-1]
+                price = latest.get("Close")
+                if price is None or (hasattr(price, '__float__') and float(price) == 0):
+                    continue
+
+                prev_close = None
+                if len(ticker_data) >= 2:
+                    prev_close = ticker_data.iloc[-2].get("Close")
+
+                change_pct = None
+                if prev_close and float(prev_close) > 0:
+                    change_pct = round(
+                        ((float(price) - float(prev_close)) / float(prev_close)) * 100,
+                        2,
+                    )
+
+                results[ticker] = {
+                    "price": round(float(price), 2),
+                    "change_pct": change_pct,
+                    "volume": int(latest.get("Volume", 0)) if latest.get("Volume") else None,
+                    "market_cap": None,  # not available from download
+                }
+            except Exception as e:
+                logger.warning(f"Error processing {ticker}: {e}")
+
+    except Exception as e:
+        logger.warning(f"yfinance batch download error: {e}")
+
+    return results
+
+
+def get_historical_data(ticker: str, period: str = "3mo") -> list[dict]:
+    """Fetch historical price data for a single ticker."""
+    try:
+        t = yf.Ticker(ticker)
+        hist = t.history(period=period)
+        if hist.empty:
+            return []
+
+        result = []
+        for date, row in hist.iterrows():
+            result.append({
+                "date": date.strftime("%Y-%m-%d"),
+                "close": round(float(row["Close"]), 2),
+                "volume": int(row["Volume"]) if row.get("Volume") else None,
+            })
+        return result
+    except Exception as e:
+        logger.warning(f"Historical data error for {ticker}: {e}")
+        return []
+
+
+async def fetch_all_stocks():
+    """Fetch stock data for all public companies."""
+    async with async_session() as session:
+        result = await session.execute(
+            select(Company).where(Company.is_public == True)
+        )
+        companies = result.scalars().all()
+
+        tickers = [c.ticker for c in companies if c.ticker]
+        if not tickers:
+            return 0
+
+        # Run blocking yfinance call in thread
+        loop = asyncio.get_event_loop()
+        stock_data = await loop.run_in_executor(None, get_all_stock_data, tickers)
+
+        updated = 0
+        for company in companies:
+            data = stock_data.get(company.ticker)
+            if not data:
+                continue
+
+            stock = StockData(
+                company_id=company.id,
+                price=data["price"],
+                change_pct=data["change_pct"],
+                volume=data["volume"],
+                market_cap=data["market_cap"],
+            )
+            session.add(stock)
+            updated += 1
+
+        await session.commit()
+        logger.info(f"Updated stock data for {updated} companies")
+        return updated
