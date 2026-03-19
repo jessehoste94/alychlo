@@ -88,6 +88,68 @@ def get_historical_data(ticker: str, period: str = "3mo") -> list[dict]:
         return []
 
 
+def get_earnings_data(ticker: str) -> dict | None:
+    """Fetch earnings calendar data for a single ticker."""
+    try:
+        t = yf.Ticker(ticker)
+        result = {
+            "next_earnings_date": None,
+            "last_earnings_date": None,
+            "eps_estimate": None,
+            "eps_actual": None,
+        }
+
+        # Try to get upcoming earnings from calendar
+        try:
+            cal = t.calendar
+            if cal is not None:
+                if isinstance(cal, dict):
+                    ed = cal.get("Earnings Date")
+                    if ed:
+                        if isinstance(ed, list) and len(ed) > 0:
+                            result["next_earnings_date"] = str(ed[0].date()) if hasattr(ed[0], 'date') else str(ed[0])
+                        elif hasattr(ed, 'date'):
+                            result["next_earnings_date"] = str(ed.date())
+                    eps_est = cal.get("EPS Estimate")
+                    if eps_est is not None:
+                        result["eps_estimate"] = float(eps_est) if not (hasattr(eps_est, '__len__') and len(eps_est) == 0) else None
+        except Exception:
+            pass
+
+        # Try to get historical earnings dates
+        try:
+            ed = t.earnings_dates
+            if ed is not None and not ed.empty:
+                # earnings_dates is a DataFrame with index as dates
+                past = ed[ed.index <= datetime.now(timezone.utc)]
+                if not past.empty:
+                    last = past.iloc[0]
+                    result["last_earnings_date"] = str(past.index[0].date())
+                    if "EPS Estimate" in past.columns:
+                        val = last.get("EPS Estimate")
+                        if val is not None and str(val) != 'nan':
+                            result["eps_estimate"] = result["eps_estimate"] or round(float(val), 2)
+                    if "Reported EPS" in past.columns:
+                        val = last.get("Reported EPS")
+                        if val is not None and str(val) != 'nan':
+                            result["eps_actual"] = round(float(val), 2)
+
+                # Also check future dates for next earnings
+                future = ed[ed.index > datetime.now(timezone.utc)]
+                if not future.empty and not result["next_earnings_date"]:
+                    result["next_earnings_date"] = str(future.index[-1].date())
+        except Exception:
+            pass
+
+        # Only return if we have at least some data
+        if result["next_earnings_date"] or result["last_earnings_date"]:
+            return result
+        return None
+    except Exception as e:
+        logger.warning(f"Earnings data error for {ticker}: {e}")
+        return None
+
+
 async def fetch_all_stocks():
     """Fetch stock data for all public companies."""
     async with async_session() as session:

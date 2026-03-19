@@ -22,8 +22,19 @@
 </head>
 <body class="h-full bg-gray-50 text-gray-700">
     <div class="flex h-full">
+        <!-- Mobile header -->
+        <div class="fixed top-0 left-0 right-0 z-40 bg-white border-b border-gray-200 flex items-center px-4 h-14 md:hidden">
+            <button onclick="toggleSidebar()" class="p-2 -ml-2 rounded-lg hover:bg-gray-100">
+                <svg class="w-5 h-5 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <h1 class="text-gray-900 font-bold text-sm ml-3">Alychlo</h1>
+        </div>
+
+        <!-- Sidebar overlay backdrop -->
+        <div id="sidebar-backdrop" class="fixed inset-0 bg-black/30 z-40 hidden md:hidden" onclick="toggleSidebar()"></div>
+
         <!-- Sidebar -->
-        <aside class="w-56 bg-white border-r border-gray-200 flex flex-col">
+        <aside id="sidebar" class="hidden md:flex w-56 bg-white border-r border-gray-200 flex-col fixed md:static inset-y-0 left-0 z-50 md:z-auto">
             <div class="p-5 border-b border-gray-200">
                 <h1 class="text-gray-900 font-bold text-lg tracking-tight">Alychlo</h1>
                 <p class="text-gray-500 text-xs mt-0.5">Intelligence Platform</p>
@@ -43,6 +54,10 @@
                     Alerts
                     <span id="alert-badge" class="hidden alert-badge ml-auto bg-red-500 text-white text-xs w-5 h-5 rounded-full flex items-center justify-center font-medium"></span>
                 </a>
+                <a href="/earnings" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg text-sm hover:bg-amber-50 {{ 'bg-amber-50 text-amber-700 font-medium' if active_page == 'earnings' else 'text-gray-600' }}">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    Earnings
+                </a>
                 <a href="/briefing" class="nav-link flex items-center gap-3 px-3 py-2 rounded-lg text-sm hover:bg-amber-50 {{ 'bg-amber-50 text-amber-700 font-medium' if active_page == 'briefing' else 'text-gray-600' }}">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                     Briefing
@@ -59,11 +74,27 @@
         </aside>
 
         <!-- Main content -->
-        <main class="flex-1 overflow-y-auto">
+        <main class="flex-1 overflow-y-auto pt-14 md:pt-0">
             {% block content %}{% endblock %}
         </main>
     </div>
 
+    <script>
+    function toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebar-backdrop');
+        const isOpen = sidebar.classList.contains('flex');
+        if (isOpen) {
+            sidebar.classList.remove('flex');
+            sidebar.classList.add('hidden');
+            backdrop.classList.add('hidden');
+        } else {
+            sidebar.classList.remove('hidden');
+            sidebar.classList.add('flex');
+            backdrop.classList.remove('hidden');
+        }
+    }
+    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

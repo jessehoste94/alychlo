@@ -4,7 +4,7 @@
 {% block title %}Company Detail - Alychlo Intelligence{% endblock %}
 
 {% block content %}
-<div class="p-6">
+<div class="p-4 md:p-6">
     <a href="/portfolio" class="text-gray-500 hover:text-amber-600 text-sm mb-4 inline-block">&larr; Back to Portfolio</a>
 
     <div id="company-header" class="mb-6">
@@ -16,16 +16,33 @@
         <div class="flex items-center justify-between mb-4">
             <h3 class="text-gray-900 font-semibold text-sm">Price History</h3>
             <div id="period-buttons" class="flex gap-1">
-                <button onclick="loadChart('1mo')" data-period="1mo" class="period-btn px-3 py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">1M</button>
-                <button onclick="loadChart('3mo')" data-period="3mo" class="period-btn px-3 py-1 text-xs rounded-md border border-amber-400 bg-amber-50 text-amber-700 font-medium">3M</button>
-                <button onclick="loadChart('6mo')" data-period="6mo" class="period-btn px-3 py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">6M</button>
-                <button onclick="loadChart('1y')" data-period="1y" class="period-btn px-3 py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">1Y</button>
+                <button onclick="loadChart('1mo')" data-period="1mo" class="period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">1M</button>
+                <button onclick="loadChart('3mo')" data-period="3mo" class="period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-amber-400 bg-amber-50 text-amber-700 font-medium">3M</button>
+                <button onclick="loadChart('6mo')" data-period="6mo" class="period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">6M</button>
+                <button onclick="loadChart('1y')" data-period="1y" class="period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">1Y</button>
             </div>
         </div>
         <div style="position:relative;height:280px;">
             <canvas id="price-chart"></canvas>
         </div>
         <div id="chart-loading" class="text-gray-500 text-xs text-center py-8" style="display:none;">Loading chart...</div>
+    </div>
+
+    <!-- Sentiment chart -->
+    <div id="sentiment-section" class="mb-6 bg-white border border-gray-200 rounded-xl p-5" style="display:none;">
+        <div class="flex items-center justify-between mb-4">
+            <h3 class="text-gray-900 font-semibold text-sm">Sentiment Trend</h3>
+            <div id="sentiment-period-buttons" class="flex gap-1">
+                <button onclick="loadSentimentChart('1mo')" data-period="1mo" class="sentiment-period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">1M</button>
+                <button onclick="loadSentimentChart('3mo')" data-period="3mo" class="sentiment-period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-amber-400 bg-amber-50 text-amber-700 font-medium">3M</button>
+                <button onclick="loadSentimentChart('6mo')" data-period="6mo" class="sentiment-period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">6M</button>
+                <button onclick="loadSentimentChart('1y')" data-period="1y" class="sentiment-period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50">1Y</button>
+            </div>
+        </div>
+        <div style="position:relative;height:220px;">
+            <canvas id="sentiment-chart"></canvas>
+        </div>
+        <div id="sentiment-loading" class="text-gray-500 text-xs text-center py-8" style="display:none;">Loading sentiment data...</div>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -107,6 +124,9 @@ async function loadCompanyDetail() {
         document.getElementById('stock-info').innerHTML = '<div class="text-gray-500 text-sm">No stock data available</div>';
     }
 
+    // Load sentiment chart (works even without stock data)
+    loadSentimentChart('3mo');
+
     // Load news
     const news = await (await fetch(`/api/news?company_id=${companyId}`)).json();
 
@@ -146,9 +166,9 @@ async function loadChart(period) {
     // Update button styles
     document.querySelectorAll('.period-btn').forEach(btn => {
         if (btn.dataset.period === period) {
-            btn.className = 'period-btn px-3 py-1 text-xs rounded-md border border-amber-400 bg-amber-50 text-amber-700 font-medium';
+            btn.className = 'period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-amber-400 bg-amber-50 text-amber-700 font-medium';
         } else {
-            btn.className = 'period-btn px-3 py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50';
+            btn.className = 'period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50';
         }
     });
 
@@ -238,6 +258,145 @@ async function loadChart(period) {
     } catch (e) {
         loading.textContent = 'Failed to load chart data';
         console.error('Chart error:', e);
+    }
+}
+
+let sentimentChart = null;
+
+async function loadSentimentChart(period) {
+    // Update button styles
+    document.querySelectorAll('.sentiment-period-btn').forEach(btn => {
+        if (btn.dataset.period === period) {
+            btn.className = 'sentiment-period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-amber-400 bg-amber-50 text-amber-700 font-medium';
+        } else {
+            btn.className = 'sentiment-period-btn px-3 py-2 md:py-1 text-xs rounded-md border border-gray-200 text-gray-600 hover:bg-amber-50';
+        }
+    });
+
+    const canvas = document.getElementById('sentiment-chart');
+    const loading = document.getElementById('sentiment-loading');
+    canvas.style.display = 'none';
+    loading.style.display = 'block';
+
+    try {
+        const res = await fetch(`/api/sentiment/history/${companyId}?period=${period}`);
+        const data = await res.json();
+
+        if (!data || data.length === 0) {
+            loading.textContent = 'No sentiment data available';
+            return;
+        }
+
+        canvas.style.display = 'block';
+        loading.style.display = 'none';
+        document.getElementById('sentiment-section').style.display = 'block';
+
+        if (sentimentChart) sentimentChart.destroy();
+
+        const labels = data.map(d => d.date);
+        const sentiments = data.map(d => d.avg_sentiment);
+        const counts = data.map(d => d.article_count);
+
+        // Create gradient for sentiment line
+        const ctx = canvas.getContext('2d');
+        const greenGrad = ctx.createLinearGradient(0, 0, 0, canvas.parentElement.clientHeight);
+        greenGrad.addColorStop(0, 'rgba(16, 185, 129, 0.15)');
+        greenGrad.addColorStop(0.5, 'rgba(16, 185, 129, 0.02)');
+        greenGrad.addColorStop(1, 'rgba(239, 68, 68, 0.15)');
+
+        sentimentChart = new Chart(canvas, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [
+                    {
+                        type: 'line',
+                        label: 'Sentiment',
+                        data: sentiments,
+                        borderColor: (ctx) => {
+                            const val = ctx.raw;
+                            return val >= 0 ? '#10b981' : '#ef4444';
+                        },
+                        segment: {
+                            borderColor: (ctx) => {
+                                const avg = (ctx.p0.parsed.y + ctx.p1.parsed.y) / 2;
+                                return avg >= 0 ? '#10b981' : '#ef4444';
+                            }
+                        },
+                        backgroundColor: greenGrad,
+                        borderWidth: 2,
+                        pointRadius: 3,
+                        pointHoverRadius: 5,
+                        fill: true,
+                        tension: 0.3,
+                        yAxisID: 'y',
+                        order: 1,
+                    },
+                    {
+                        type: 'bar',
+                        label: 'Articles',
+                        data: counts,
+                        backgroundColor: 'rgba(209, 213, 219, 0.4)',
+                        borderRadius: 2,
+                        yAxisID: 'y1',
+                        order: 2,
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                interaction: { intersect: false, mode: 'index' },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: '#1f2937',
+                        titleColor: '#f3f4f6',
+                        bodyColor: '#f3f4f6',
+                        padding: 10,
+                        cornerRadius: 8,
+                        callbacks: {
+                            label: (ctx) => {
+                                if (ctx.dataset.label === 'Sentiment') return `Sentiment: ${ctx.parsed.y.toFixed(2)}`;
+                                return `Articles: ${ctx.parsed.y}`;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: '#9ca3af', font: { size: 11 }, maxTicksLimit: 8 },
+                        border: { display: false },
+                    },
+                    y: {
+                        position: 'left',
+                        min: -1,
+                        max: 1,
+                        grid: { color: (ctx) => ctx.tick.value === 0 ? '#d1d5db' : '#f3f4f6' },
+                        ticks: {
+                            color: '#9ca3af',
+                            font: { size: 11 },
+                            stepSize: 0.5,
+                        },
+                        border: { display: false },
+                    },
+                    y1: {
+                        position: 'right',
+                        grid: { display: false },
+                        ticks: {
+                            color: '#d1d5db',
+                            font: { size: 10 },
+                            stepSize: 1,
+                        },
+                        border: { display: false },
+                    }
+                }
+            }
+        });
+    } catch (e) {
+        loading.textContent = 'Failed to load sentiment data';
+        console.error('Sentiment chart error:', e);
     }
 }
 

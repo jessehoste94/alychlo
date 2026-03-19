@@ -2,6 +2,7 @@
 
 import json
 import logging
+from datetime import timezone
 from typing import Optional
 from contextlib import asynccontextmanager
 
@@ -23,7 +24,7 @@ from database import (
     Briefing,
 )
 from news_fetcher import fetch_all_news
-from stock_fetcher import fetch_all_stocks, get_historical_data
+from stock_fetcher import fetch_all_stocks, get_historical_data, get_earnings_data
 from ai_analyzer import analyze_articles, generate_briefing, chat_response
 from scheduler import start_scheduler, stop_scheduler
 
@@ -251,6 +252,71 @@ async def api_timeline(
         return data
 
 
+@app.get("/api/search")
+async def api_search(q: str = "", limit: int = 30):
+    """Search articles by title and snippet."""
+    if not q or len(q.strip()) < 2:
+        return []
+
+    search_term = f"%{q.strip()}%"
+    async with async_session() as session:
+        query = (
+            select(Article)
+            .outerjoin(Analysis, Analysis.article_id == Article.id)
+            .where((Article.title.ilike(search_term)) | (Article.snippet.ilike(search_term)))
+            .order_by(desc(Article.published_at))
+            .limit(limit)
+        )
+        result = await session.execute(query)
+        articles = result.scalars().unique().all()
+
+        data = []
+        for a in articles:
+            analysis_result = await session.execute(
+                select(Analysis).where(Analysis.article_id == a.id)
+            )
+            analysis = analysis_result.scalar_one_or_none()
+
+            company_result = await session.execute(
+                select(Company)
+                .join(ArticleCompany, ArticleCompany.company_id == Company.id)
+                .where(ArticleCompany.article_id == a.id)
+            )
+            companies = company_result.scalars().all()
+
+            data.append(
+                {
+                    "id": a.id,
+                    "url": a.url,
+                    "title": a.title,
+                    "source": a.source,
+                    "published_at": (
+                        a.published_at.isoformat() if a.published_at else None
+                    ),
+                    "language": a.language,
+                    "snippet": a.snippet,
+                    "companies": [
+                        {"id": c.id, "name": c.name, "ticker": c.ticker}
+                        for c in companies
+                    ],
+                    "analysis": (
+                        {
+                            "sentiment": analysis.sentiment,
+                            "impact_score": analysis.impact_score,
+                            "category": analysis.category,
+                            "is_alert": analysis.is_alert,
+                            "source_type": analysis.source_type,
+                            "is_ai_generated": analysis.is_ai_generated,
+                        }
+                        if analysis
+                        else None
+                    ),
+                }
+            )
+
+        return data
+
+
 @app.get("/api/news")
 async def api_news(company_id: Optional[int] = None, alerts_only: bool = False):
     """List articles, optionally filtered by company or alerts."""
@@ -323,6 +389,44 @@ async def api_news(company_id: Optional[int] = None, alerts_only: bool = False):
         return data
 
 
+@app.get("/api/sentiment/history/{company_id}")
+async def api_sentiment_history(company_id: int, period: str = "3mo"):
+    """Get sentiment history for a company, aggregated by date."""
+    from datetime import datetime as dt, timedelta
+
+    period_days = {"1mo": 30, "3mo": 90, "6mo": 180, "1y": 365}
+    days = period_days.get(period, 90)
+    since = dt.now(timezone.utc) - timedelta(days=days)
+
+    async with async_session() as session:
+        result = await session.execute(
+            select(
+                func.date(Article.published_at).label("date"),
+                func.avg(Analysis.sentiment).label("avg_sentiment"),
+                func.count(Analysis.id).label("article_count"),
+            )
+            .join(Analysis, Analysis.article_id == Article.id)
+            .join(ArticleCompany, ArticleCompany.article_id == Article.id)
+            .where(
+                ArticleCompany.company_id == company_id,
+                Article.published_at >= since,
+                Analysis.sentiment.isnot(None),
+            )
+            .group_by(func.date(Article.published_at))
+            .order_by(func.date(Article.published_at))
+        )
+        rows = result.all()
+
+        return [
+            {
+                "date": str(row.date),
+                "avg_sentiment": round(float(row.avg_sentiment), 3),
+                "article_count": row.article_count,
+            }
+            for row in rows
+        ]
+
+
 @app.get("/api/stocks")
 async def api_stocks():
     """Get latest stock data for all companies."""
@@ -385,6 +489,37 @@ async def api_stock_history(company_id: int, period: str = "3mo"):
             "period": period,
             "data": history,
         }
+
+
+@app.get("/api/earnings")
+async def api_earnings():
+    """Get earnings calendar data for all public companies."""
+    import asyncio
+
+    async with async_session() as session:
+        result = await session.execute(
+            select(Company).where(Company.is_public == True)
+        )
+        companies = result.scalars().all()
+
+        loop = asyncio.get_event_loop()
+        data = []
+        for c in companies:
+            earnings = await loop.run_in_executor(None, get_earnings_data, c.ticker)
+            data.append({
+                "company_id": c.id,
+                "name": c.name,
+                "ticker": c.ticker,
+                "currency": get_currency(c.exchange),
+                "next_earnings_date": earnings["next_earnings_date"] if earnings else None,
+                "last_earnings_date": earnings["last_earnings_date"] if earnings else None,
+                "eps_estimate": earnings["eps_estimate"] if earnings else None,
+                "eps_actual": earnings["eps_actual"] if earnings else None,
+            })
+
+        # Sort by next earnings date (companies with dates first, then by date)
+        data.sort(key=lambda x: (x["next_earnings_date"] is None, x["next_earnings_date"] or ""))
+        return data
 
 
 @app.post("/api/fetch-news")
@@ -509,6 +644,11 @@ async def company_detail(request: Request, company_id: int):
 @app.get("/alerts")
 async def alerts_page(request: Request):
     return templates.TemplateResponse("alerts.html", {"request": request})
+
+
+@app.get("/earnings")
+async def earnings_page(request: Request):
+    return templates.TemplateResponse("earnings.html", {"request": request})
 
 
 @app.get("/briefing")

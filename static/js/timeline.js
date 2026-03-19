@@ -6,6 +6,8 @@ let autoRefreshTimer = null;
 let selectedCompany = null;
 let selectedSentiment = null;
 let hideAI = false;
+let searchQuery = '';
+let searchDebounceTimer = null;
 
 function getSentimentDotStyle(sentiment) {
     if (sentiment === null || sentiment === undefined) return 'background:#9ca3af';
@@ -187,6 +189,50 @@ async function loadCompanySidebar() {
     }).join('');
 }
 
+async function searchArticles(query) {
+    searchQuery = query;
+    const clearBtn = document.getElementById('search-clear');
+    if (clearBtn) clearBtn.classList.toggle('hidden', !query);
+
+    if (!query || query.length < 2) {
+        if (!query) loadTimeline();
+        return;
+    }
+
+    const response = await fetch(`/api/search?q=${encodeURIComponent(query)}&limit=30`);
+    let items = await response.json();
+
+    // Apply client-side filters to search results too
+    if (selectedSentiment === 'positive') items = items.filter(i => (i.analysis?.sentiment ?? 0) > 0.2);
+    if (selectedSentiment === 'negative') items = items.filter(i => (i.analysis?.sentiment ?? 0) < -0.2);
+    if (selectedSentiment === 'neutral') items = items.filter(i => {
+        const s = i.analysis?.sentiment;
+        return s !== null && s !== undefined && s >= -0.2 && s <= 0.2;
+    });
+    if (hideAI) items = items.filter(i => !i.analysis?.is_ai_generated);
+
+    const container = document.getElementById('timeline-feed');
+    if (!container) return;
+
+    if (items.length === 0) {
+        container.innerHTML = '<div class="text-gray-400 text-sm py-12 text-center">No articles found for your search.</div>';
+    } else {
+        container.innerHTML = items.map(renderTimelineItem).join('');
+    }
+
+    const loadMoreBtn = document.getElementById('load-more');
+    if (loadMoreBtn) loadMoreBtn.style.display = 'none';
+}
+
+function clearSearch() {
+    const input = document.getElementById('search-input');
+    if (input) input.value = '';
+    searchQuery = '';
+    const clearBtn = document.getElementById('search-clear');
+    if (clearBtn) clearBtn.classList.add('hidden');
+    loadTimeline();
+}
+
 function setupFilters() {
     const companyFilter = document.getElementById('company-filter');
     if (companyFilter) {
@@ -208,7 +254,20 @@ function setupFilters() {
     if (aiToggle) {
         aiToggle.addEventListener('change', (e) => {
             hideAI = e.target.checked;
-            loadTimeline();
+            if (searchQuery) searchArticles(searchQuery);
+            else loadTimeline();
+        });
+    }
+
+    const searchInput = document.getElementById('search-input');
+    if (searchInput) {
+        searchInput.addEventListener('input', (e) => {
+            clearTimeout(searchDebounceTimer);
+            const val = e.target.value.trim();
+            searchDebounceTimer = setTimeout(() => {
+                if (val) searchArticles(val);
+                else clearSearch();
+            }, 300);
         });
     }
 }
