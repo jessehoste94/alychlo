@@ -1,4 +1,4 @@
-fastapi==0.115.6
+fastapi==0.163.2
 uvicorn==0.34.0
 jinja2==3.1.5
 sqlalchemy==2.0.36
@@ -11,3 +11,4 @@ feedparser==6.0.11
 httpx==0.28.1
 python-dotenv==1.0.1
 finnhub-python==2.4.20
+starlette>=1.11.2 # transitive dependency pinned by Aikido Autofix to remediate a vulnerability
